@@ -3,8 +3,13 @@
 ##############################################################################
 # Sets DONT_USE_ARGS: "-dont_use <cell> ..." for dfflibmap and abc (glob patterns are allowed).
 # The file is defined by the LibreLane config of the PDK, read the same way as in pnr.tcl.
-source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/config.tcl
-source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/$::env(STD_CELL_LIBRARY)/config.tcl
+# The LibreLane configs of the PDK (sky130/gf180mcu do not ship one)
+if {[file exists $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/config.tcl]} {
+  source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/config.tcl
+}
+if {[info exists ::env(STD_CELL_LIBRARY)] && [file exists $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/$::env(STD_CELL_LIBRARY)/config.tcl]} {
+  source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/$::env(STD_CELL_LIBRARY)/config.tcl
+}
 
 set DONT_USE_ARGS ""
 if {[info exists ::env(SYNTH_EXCLUDED_CELL_FILE)] && [file exists $::env(SYNTH_EXCLUDED_CELL_FILE)]} {

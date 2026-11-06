@@ -17,7 +17,10 @@ converts those results into Verilog delay models for fast digital simulations of
   design-target overrides). `lib/<PDK>_settings.tcl`: liberty/LEF/CDL/SPICE paths and supply pins (tcl scripts).
 - PDKs: `ics55` (55 nm, 1.2 V), `ihp-sg13g2` (130 nm, 1.2 V), `ihp-sg13cmos5l` (130 nm CMOS 5 metals, only in
   the docker image; same devices and cell netlists as sg13g2, so its pre-layout results are identical),
-  `sky130A` (130 nm, 1.8 V, `sky130_fd_sc_hd`).
+  `sky130A` (130 nm, 1.8 V, `sky130_fd_sc_hd`), `gf180mcuD` (GlobalFoundries GF180, 180 nm, 5 V,
+  `gf180mcu_fd_sc_mcu7t5v0`; docker-only like the IHP PDKs, and its LibreLane configs do not ship in the
+  image — `syn/tcl/dont_use.tcl` sources them only when they exist; the A-C variants of the PDK are
+  incomplete).
 - ics55 has two standard cell libraries, selected with `SCL` (exported as `STD_CELL_LIBRARY`, which the
   LibreLane configs of the PDK read): `ics55_LLSC_H7CR` (7-track, default) and `ICsprout55_9TSVT_basic`
   (private 9-track, cell map `src/pll_cells_ICsprout55_9TSVT_basic.v`, outputs in `outputs/ics55-<SCL>`). Its cells
@@ -61,7 +64,10 @@ The architecture and the code widths (coarse 15, mid 15, fine 31) are fixed; a t
    `lvdd` and `PLL_CELL_BUFFX0`; `PDK_SPICEINIT`; `CELLS_SRC`/`CELLS_ADD_DEF`), `lib/<PDK>_settings.tcl`
    (`LIBS`, `LEFS`, `CDLS`, `SPICES`, `LIBS_BC/WC`, and `POWER_PINS`/`GROUND_PINS` if the cells are not VDD/VSS),
    and `src/pll_cells_<PDK>.v` (every `PLL_CELL_*`; NAND3 input A0 on the transistor next to ground).
-2. If the transistors are not `nm*_lp`/`sg13_*`/`sky130_fd_pr__*fet*`, add them to `NMOS`/`PMOS` in `create_isf.py`.
+   Watch the port casing of the library cells against the netlists (gf180 `dffnq` has `CLKN` uppercase while
+   most of its ports are lowercase) — a spelling mismatch only shows up in flat SPICE/iverilog.
+2. If the transistors are not `nm*_lp`/`sg13_*`/`sky130_fd_pr__*fet*`/`*fet_0[56]v0` (gf180), add them to
+   `NMOS`/`PMOS` in `create_isf.py`.
 3. `make -C sim PDK=<PDK> report` runs everything: characterization, ISF, `pll_target`, RTL, report.
    `pll_target.py` (functions `pll_model.design`, `choose_gains`, `choose_locked_gains`) picks:
    - the supported band: tuning range ±20 %, `BBPD_CK` and the window end before T/2 (+15 %);
@@ -70,11 +76,18 @@ The architecture and the code widths (coarse 15, mid 15, fine 31) are fixed; a t
      hand-tuned 1 GHz, 4096/256 vs 3967/257);
    - gains after LOCKED (gear shifting) for minimum jitter with the ISF noise, if `test_dco_noise.csv` exists.
    It writes `pll_target.vh` (compiled before `pll_test.v`: `TB_REF_T`, `TB_FCW`, `TB_KP/KI[_LOCKED]`) and
-   `pll_target.json` (notebook section 0). Fix any choice in `lib/<PDK>.mk`: `PLL_F_REF`, `PLL_FCW`,
+   `pll_target.json` (notebook section 0). One thing `pll_target` does not model is the frequency-lock limit
+   cycle of the RTL: a coarse/mid code change kicks the ring phase by a few code steps (7 on gf180, 3.2 fs on
+   ics55 — roughly one mux-transition glitch), so the capture counter sees an error window again before
+   LOCK_LIMIT (64 REF cycles). If the settled DCO codes sit too close to T_OUT/N — in particular a slow side
+   inside the counter band — the lock never finishes even though the analog loop converges. Fix it in
+   `lib/<PDK>.mk` (`PLL_F_REF`/`PLL_FCW`) so the nearest fast-side code sits well below T_OUT/N (≥ ~12 ps on
+   gf180, where the mid-code grid is 29 ps): see the comment in `lib/gf180mcuD.mk`. Fix any choice in `lib/<PDK>.mk`: `PLL_F_REF`, `PLL_FCW`,
    `PLL_KP`/`PLL_KI`, `PLL_KP_LOCKED`/`PLL_KI_LOCKED` (ics55 fixes its reference design).
 4. Check in the report: the coverage of the tuning curve (fine range > mid step, mid range > coarse step;
    sky130 fine/mid is 0.96 and sg13g2 mid/coarse 0.99), the injection margins, and the RTL lock/glitch rows.
-- Slow technologies: the sg13g2/sky130 cells are ~3x slower than ics55 (tuning ~0.2-0.7 GHz). The sg13g2 fine line
+- Slow technologies: the sg13g2/sky130/gf180 cells are ~3x slower than ics55 (tuning ~0.2-0.7 GHz; gf180 is
+  5 V, tuning ~0.1-0.3 GHz with a 29 ps mid-code step). The sg13g2 fine line
   saturates (and code 31 is faster than 30), which limits the pull-in. Use a lower `PLL_F_REF` for useful N.
 - `ISF_LEN` (default 20n) must hold several DCO periods. Slow PDKs set `ISF_NPHASE/NPER/TMAX/DQ` in
   `lib/<PDK>.mk` (each ISF run is ~800 BSIM4/PSP devices; PSP is ~3x slower per step than BSIM4).
@@ -116,6 +129,9 @@ with the repo and the PDK mounted at the same absolute paths. Force with `USE_DO
   arbitrates. `il_dco.v` combines it with two level samples (`EARLY = LC ? latch : L0`) for a symmetric
   +/- T/2 characteristic. Requires `BBPD_CK - INJ_EDGE < T_OUT/2`. `SS_BBPD = 2'b01` early, `2'b10` late.
 - `INJ_EN` is retimed on REF rising and gated by `LOCKED` and `PHASE_OK` (`INJ_ACT` in `pll_logic.v`).
+- The `test_pll_injection` window search (`meas_time`) anchors TD on exactly `2.0*tclk2` (a REF period
+  boundary) so the searched REF and BBPD_CK events are in the same cycle: a fractional TD like `1.2*tclk2`
+  misses the cycle when the chain is slow (gf180).
 - Fine code = `FILTER_OUT / 2^(FILTER_BITS - $clog2(FINE_NDELS))` (integer part + 1st-order DSM fraction).
 - `pll_test.v` gains: `-D TB_KP=.. -D TB_KI=..` (acquisition) and `-D TB_KP_LOCKED=.. -D TB_KI_LOCKED=..`
   (after LOCKED). A low-jitter KP cannot pull in alone (see the notebook, section 7).
@@ -174,7 +190,9 @@ alone shift the edges ~80 fs). `src/dco_shape.ipynb` reads `sim/outputs/<PDK>/te
 - `ROOT_DIR` must be defined by the Makefile that includes `settings.mk` (`syn/Makefile`, `sim/Makefile`).
 - `models.inc` and `.spiceinit` depend on `settings.mk` and `lib/<PDK>.mk` but are only replaced when their content changes,
   so editing `settings.mk` does not re-run the simulations. `.spiceinit` is an order-only prerequisite
-  (`| $(SIM_OUT)/.spiceinit`): changing `NGSPICE_THREADS` does not re-run the characterizations either. Editing `syn/Makefile` does re-synthesize
+  (`| $(SIM_OUT)/.spiceinit`): changing `NGSPICE_THREADS` does not re-run the characterizations either, and a
+  different value on the command line does not even rewrite it (the content is only replaced when it changes:
+  remove the file first to force). Editing `syn/Makefile` does re-synthesize
   everything (the netlists depend on it).
 - Recipes run in bash with `pipefail` (through `SHELLOPTS`; `.SHELLFLAGS` does not exist in make 3.81, the
   macOS one), so a tool failing behind `| tee` fails the target.

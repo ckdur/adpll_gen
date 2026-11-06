@@ -26,9 +26,9 @@ TB = "test_dco.sp"          # The DCO testbench (fixed codes)
 DUT = "PLL_ILDCO.sp"        # The netlist of the DCO
 DUT_INST = "xdco"           # Instance of the DCO in the testbench
 OUT = "out"                 # Oscillator output used as phase reference
-# Transistor wrappers (subcircuits d g s b) of the PDKs: ics55, IHP (sg13g2/sg13cmos5l), sky130
-NMOS = r'^(nm\w*_lp|sg13_\w+_nmos|sky130_fd_pr__(special_)?nfet_\w+)$'
-PMOS = r'^(pm\w*_lp|sg13_\w+_pmos|sky130_fd_pr__(special_)?pfet_\w+)$'
+# Transistor wrappers (subcircuits d g s b) of the PDKs: ics55, IHP (sg13g2/sg13cmos5l), sky130, GF180
+NMOS = r'^(nm\w*_lp|sg13_\w+_nmos|sky130_fd_pr__(special_)?nfet_\w+|nfet_0[56]v0)$'
+PMOS = r'^(pm\w*_lp|sg13_\w+_pmos|sky130_fd_pr__(special_)?pfet_\w+|pfet_0[56]v0)$'
 LUT_POINTS = 13             # Vgs and Vds points of the noise tables
 
 def spice_num(s):

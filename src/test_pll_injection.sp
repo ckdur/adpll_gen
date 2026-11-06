@@ -38,7 +38,10 @@ cload4load BBPD_CKN2 GND 'Cdigload'
 * Maximum step of 1ps: without it the steps around the edges are ~50ps and the .meas are interpolated
 .TRAN 1p 'stopsim' 0 1p uic
 
-.param meas_time=(1.2*tclk2)
+* TD exactly on a REF period boundary: the REF and BBPD_CK events searched from
+* it are in the same cycle regardless of how slow the chain is (a fractional
+* TD like 1.2*tclk2 misses the cycle when REF falls -> BBPD_CK crosses TD+T)
+.param meas_time=(2.0*tclk2)
 
 *                              > 1.2*tclk2
 * REF _________++++++++++_________++++++++++_________++++++++++_________++++++++++
