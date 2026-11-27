@@ -15,7 +15,12 @@ global_route -start_incremental
 detailed_placement
 global_route -end_incremental -congestion_report_file $REPORTS/${TOP}_congestion_post_repair_design.rpt
 
-repair_timing -verbose -setup_margin 0 -repair_tns 100
+# Setup repair after global routing is off by default: on ics55 with OpenROAD 26Q4 it does not
+# return (stuck around iteration 640 for 1.5 h, also with -max_passes 100) after gaining 0.14 ns.
+# The design misses setup timing there (digital paths of the 1 GHz MID_OUT domain, slow corner).
+if {[info exists ::env(PLL_REPAIR_TIMING)] && $::env(PLL_REPAIR_TIMING)} {
+  repair_timing -verbose -setup_margin 0 -repair_tns 100
+}
 
 global_route -start_incremental
 detailed_placement

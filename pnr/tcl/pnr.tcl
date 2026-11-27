@@ -13,8 +13,13 @@ set Y $env(Y)
 ## Library setup
 ###############################################################
 source $env(ROOT_DIR)/lib/$env(PDK)_settings.tcl
+# The LibreLane configs build their paths from $::env(PDK_ROOT)/$::env(PDK): PDK names the
+# installed folder while they are read (PDK_NAME of the settings, if it differs)
+set flow_pdk $env(PDK)
+if {[info exists PDK_NAME]} { set ::env(PDK) $PDK_NAME }
 source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/config.tcl
 source $env(PDK_ROOT)/$env(PDK)/libs.tech/librelane/$::env(STD_CELL_LIBRARY)/config.tcl
+set ::env(PDK) $flow_pdk
 
 # Override
 set ::env(PDN_CORE_RING) 1
@@ -48,7 +53,7 @@ link_design ${TOP}
 # Cells the PDK excludes from place & route (e.g. the ones that do not pass LVS)
 if {[info exists ::env(PNR_EXCLUDED_CELL_FILE)] && [file exists $::env(PNR_EXCLUDED_CELL_FILE)]} {
   set fp [open $::env(PNR_EXCLUDED_CELL_FILE)]
-  set excluded [regexp -all -inline {\S+} [read $fp]]
+  set excluded [regexp -all -inline {\S+} [regsub -all -line {^\s*#.*$} [read $fp] ""]]
   close $fp
   if {[llength $excluded] > 0} {
     puts "\[INFO\] Excluding cells from $::env(PNR_EXCLUDED_CELL_FILE): $excluded"
@@ -176,7 +181,12 @@ lassign [pos_coarse $st_x_analog $st_y_analog 15] coarse_x coarse_y
 lassign [pos_mid [expr $coarse_x - $track*2] [expr $coarse_y+$row] 15] mid_x mid_y
 lassign [pos_fine [expr $mid_x - $track*2] $st_y_analog 31 15] fine_x fine_y
 lassign [pos_balanced [expr $fine_x - $track*2] [expr $coarse_y+$row]] balanced_x balanced_y
-lassign [pos_injection [expr $balanced_x - $track*2] [expr $coarse_y+$row] 4] inj_x inj_y
+# The injection column is one cell per row upwards: 2 n loop stages, 3 edge buffers, the 2 n
+# buffers of the capture clock delay line and the comparator. It has its own x, so it starts as
+# low as needed to end inside the core (from coarse_y + row it stuck 3 rows out of the top)
+set inj_n 4
+set inj_y0 [expr min($coarse_y+$row, $Region_yur - (4*$inj_n + 4)*$row)]
+lassign [pos_injection [expr $balanced_x - $track*2] $inj_y0 $inj_n] inj_x inj_y
 
 write_def $OUTPUTS/${TOP}.analog.def
 

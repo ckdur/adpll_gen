@@ -1,7 +1,7 @@
 // Microdefinition of the cells
 // Map the technology standard cells here
-// Mapped using the icsprout 55nm ICsprout55_9TSVT_basic cells (private 9-track library)
-// Same cells as pll_cells_ics55.v (ics55_LLSC_H7CR). Every cell also has the well bias pins
+// Mapped using the icsprout 55nm ICsprout55_9TSVT_basic cells (vendor 9-track library)
+// Every cell also has the well bias pins
 // VNW / VPW, tied to VDD / VSS
 
 //`define YOSYS

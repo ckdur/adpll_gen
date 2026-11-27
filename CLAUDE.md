@@ -21,11 +21,12 @@ converts those results into Verilog delay models for fast digital simulations of
   `gf180mcu_fd_sc_mcu7t5v0`; docker-only like the IHP PDKs, and its LibreLane configs do not ship in the
   image — `syn/tcl/dont_use.tcl` sources them only when they exist; the A-C variants of the PDK are
   incomplete).
-- ics55 has two standard cell libraries, selected with `SCL` (exported as `STD_CELL_LIBRARY`, which the
-  LibreLane configs of the PDK read): `ics55_LLSC_H7CR` (7-track, default) and `ICsprout55_9TSVT_basic`
-  (private 9-track, cell map `src/pll_cells_ICsprout55_9TSVT_basic.v`, outputs in `outputs/ics55-<SCL>`). Its cells
-  have well pins `VNW`/`VPW`, tied to VDD/VSS by global connections (`POWER_PINS`/`GROUND_PINS` in
-  `lib/ics55_settings.tcl`, used by `syn/tcl/netlist.tcl`).
+- ics55 uses the open PDK icsprout55-openpdk (ICS55 v2), which also has this repository as its submodule
+  (`PDK_ROOT` is then found by itself). Standard cell library: the public vendor 9-track
+  `ICsprout55_9TSVT_basic` (`SCL`, exported as `STD_CELL_LIBRARY`, which the LibreLane configs of the PDK
+  read; cell map `src/pll_cells_ICsprout55_9TSVT_basic.v`). Its cells have well pins `VNW`/`VPW`, tied to
+  VDD/VSS by global connections (`POWER_PINS`/`GROUND_PINS` in `lib/ics55_settings.tcl`, used by
+  `syn/tcl/netlist.tcl`). The former 7-track library is not supported any more.
 - `src/`: RTL, testbenches (`*_tb.v`, `test_*.v`, `test_*.sp`) and the Python post-processing.
   - `pll_cells_<PDK>.v`: maps `PLL_CELL_*` to the standard cells of the PDK. The `` `ifdef YOSYS `` section
     declares those standard cells as blackboxes for synthesis.
@@ -39,7 +40,6 @@ converts those results into Verilog delay models for fast digital simulations of
 ```sh
 # PDK is ics55, ihp-sg13g2, ihp-sg13cmos5l or sky130A (the default is set in settings.mk)
 make PDK=ics55                                 # whole flow: syn all -> pnr all -> signoff (gds, KLayout DRC and LVS)
-make PDK=ics55 SCL=ICsprout55_9TSVT_basic      # the same with the private 9-track library
 make -C syn PDK=ics55 TOP=FINE_DELAY all gen   # synthesize + powered SPICE netlist
 make -C sim PDK=ics55 test_fine_delay          # ngspice delay characterization (also mid/coarse)
 make -C sim PDK=ics55 test_pll_injection test_sym_delay

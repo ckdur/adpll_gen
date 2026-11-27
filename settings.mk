@@ -52,11 +52,10 @@ PDK?=ihp-sg13g2
 update_if_changed=if cmp -s $(1).tmp $(1); then rm $(1).tmp; else mv $(1).tmp $(1); fi
 
 # Standard cell library, only selectable in ics55:
-#   ics55_LLSC_H7CR         7-track public library (default)
-#   ICsprout55_9TSVT_basic  9-track private library (installed with the PDK when available)
+#   ICsprout55_9TSVT_basic  vendor 9-track library of icsprout55-openpdk (default; public)
 ifeq ($(PDK),ics55)
-SCL?=ics55_LLSC_H7CR
-SCL_DEFAULT=ics55_LLSC_H7CR
+SCL?=ICsprout55_9TSVT_basic
+SCL_DEFAULT=ICsprout55_9TSVT_basic
 # The LibreLane configs of the PDK read it from the environment
 export STD_CELL_LIBRARY=$(SCL)
 endif
@@ -124,6 +123,8 @@ endif
 
 # Variables that the tcl scripts read from the environment
 DOCKER_ENV=PDK PDK_ROOT STD_CELL_LIBRARY PNR_OUT ROOT_DIR SYN_DIR SYN_OUT SYN_SRC TOP DIGTOP SYN_DIG_SRC SYN_ANA_NET SYN_NET TECH X Y SRC_DIR PNR_DIR PX PY PR
+# "env ..." after the image: its entrypoint replaces PDK from the contents of PDK_ROOT
+# (icsprout55 for icsprout55-openpdk), which would not match lib/<PDK>_settings.tcl
 DOCKER_RUN=docker run --rm -i \
 	-u $(shell id -u):$(shell id -g) -e HOME=/tmp -e MPLBACKEND=Agg \
 	--net=host \
@@ -132,7 +133,7 @@ DOCKER_RUN=docker run --rm -i \
 	-w $$PWD \
 	-e DISPLAY=$(DISPLAY) \
 	$(addprefix -e ,$(DOCKER_ENV)) \
-	$(DOCKER_IMAGE)
+	$(DOCKER_IMAGE) env PDK=$(PDK) PDK_ROOT=$(PDK_ROOT)
 
 # $(call tool,name): the command line used to invoke "name"
 tool=$(if $(filter 1,$(USE_DOCKER)),$(DOCKER_RUN) $(1),$(if $(or $(filter 0,$(USE_DOCKER)),$(shell command -v $(1))),$(1),$(DOCKER_RUN) $(1)))
