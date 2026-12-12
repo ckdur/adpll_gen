@@ -127,7 +127,10 @@ endif
 DOCKER_ENV=PDK PDK_ROOT STD_CELL_LIBRARY PNR_OUT ROOT_DIR SYN_DIR SYN_OUT SYN_SRC TOP DIGTOP SYN_DIG_SRC SYN_ANA_NET SYN_NET TECH X Y SRC_DIR PNR_DIR PX PY PR
 # "env ..." after the image: its entrypoint replaces PDK from the contents of PDK_ROOT
 # (icsprout55 for icsprout55-openpdk), which would not match lib/<PDK>_settings.tcl
+# DOCKER_CPUSET=0-3 confines every container to those CPUs
+DOCKER_CPUSET?=
 DOCKER_RUN=docker run --rm -i \
+	$(if $(DOCKER_CPUSET),--cpuset-cpus=$(DOCKER_CPUSET)) \
 	-u $(shell id -u):$(shell id -g) -e HOME=/tmp -e MPLBACKEND=Agg \
 	--net=host \
 	-v $(ROOT_DIR):$(ROOT_DIR) \
