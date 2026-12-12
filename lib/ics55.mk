@@ -54,9 +54,16 @@ CELLS_SRC=$(SCL_DIR)/verilog/$(SCL).v
 CELLS_ADD_DEF=-D functional=1
 
 # Design target (src/pll_target.py): the reference design of the repository, 1 GHz
+# HVT is ~2.5x slower (tuning 0.4-0.8 GHz): no fixed reference design, pll_target chooses N and the gains.
+# 60 MHz: 0.78 GHz locks and passes the glitch check; 45-55 MHz (0.77 GHz) do not lock (frequency-lock limit cycle),
+# 40-50 MHz with N chosen at 0.72 GHz neither, and 50 MHz (0.8 GHz, top of the band) glitches with injection.
+ifeq ($(SCL),ICsprout55_9THVT_basic)
+PLL_F_REF?=60e6
+else
 PLL_FCW?=8
 PLL_KP?=3967
 PLL_KI?=257
+endif
 
 #PDK_FILE ?= $(PDK_DIR)/libs.tech/magic/ics55.magicrc
 PDK_FILE?=none

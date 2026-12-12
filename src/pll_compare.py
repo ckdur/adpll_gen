@@ -8,7 +8,12 @@
 import glob, json, os, sys
 
 out_dir = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "../sim/outputs")
-S = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(out_dir, "*", "report", "summary.json")))]
+S = []
+for f in sorted(glob.glob(os.path.join(out_dir, "*", "report", "summary.json"))):
+    s = json.load(open(f))
+    # The folder is the technology: <PDK> or <PDK>-<standard cell library>
+    s["pdk"] = os.path.basename(os.path.dirname(os.path.dirname(f)))
+    S.append(s)
 if not S:
     sys.exit("No summary.json: run make -C sim PDK=<PDK> report first")
 
