@@ -20,7 +20,7 @@ if { [info exists ::env(STD_CELL_LIBRARY)] } {
 set ROOT_DIR $env(ROOT_DIR)
 set SCL_DIR "${PDK_ROOT}/${PDK}/libs.ref/${SCL}"
 
-if { $SCL == "ICsprout55_9TSVT_basic" } {
+if { [regexp {^ICsprout55_9T(S|H|L)VT_basic$} $SCL] } {
   # The liberty files are named without the "_basic", which comes after the corner
   set lib_base [regsub {_basic$} $SCL ""]
   set SCL_LIB "${SCL_DIR}/liberty/${lib_base}_tt_v1p2_25c_basic_nldm.lib"
@@ -33,6 +33,16 @@ if { $SCL == "ICsprout55_9TSVT_basic" } {
   # The well bias pins (VNW / VPW) go to the supplies too (syn/tcl/netlist.tcl)
   set POWER_PINS {^(VDD|VNW)$}
   set GROUND_PINS {^(VSS|VPW)$}
+} elseif { [regexp {^ics55t[79]$} $SCL] } {
+  # Generated libraries (stdcell-gen): only VDD / VSS, the wells are tied by TAPCELL
+  set SCL_LIB "${SCL_DIR}/liberty/${SCL}_tt_1p20v_25c.lib"
+  set SCL_LIB_BC "${SCL_DIR}/liberty/${SCL}_ff_1p32v_m40c.lib"
+  set SCL_LIB_WC "${SCL_DIR}/liberty/${SCL}_ss_1p08v_125c.lib"
+  set SCL_LEF "${SCL_DIR}/lef/${SCL}.lef"
+  set SCL_GDS "${SCL_DIR}/gds/${SCL}.gds"
+  set libdbname "${SCL}"
+  set POWER_PINS {^VDD$}
+  set GROUND_PINS {^VSS$}
 } else {
   error "Unknown standard cell library $SCL for ics55"
 }
@@ -57,16 +67,28 @@ set techdbname "N551P6M_ecos"
 ## Cells declaration
 ####################################
 
-# The 9-track libraries: same cells in every Vt flavour, only the suffix changes
-regexp {^ICsprout55(_9T[A-Z]+)_basic$} $SCL -> sfx
-set techsite "SC9T_site"
-set BUFCells [lmap x {0P5 1 2 3 4 5 6 8 10 12 16 24} {string cat BUFX $x $sfx}]
-set INVCells [lmap x {0P5 1 2 3 4 5 6 8 10 12 16 24} {string cat INVX $x $sfx}]
-set FILLERCells [lmap x {1 2 4 8 16 32} {string cat FILL $x $sfx}]
-# TAPX1 ties the wells to VDD / VSS (TAPVNPWX1 brings them out for separate biasing)
-set TAPCells [list TAPX1${sfx}]
-set DCAPCells [lmap x {4 8 16 32} {string cat FILLCAP $x $sfx}]
-set DIODECells [list ANTENNAX1${sfx}]
+if { [regexp {^ics55t[79]$} $SCL] } {
+  # Generated libraries: site obssite (0.2 x cell height), cells named like ND3D1
+  set techsite "obssite"
+  set BUFCells [lmap x {0 1 2 3 4 6 8 12 16 20 24} {string cat BUFFD $x}]
+  set INVCells [lmap x {0 1 2 3 4 6 8 12 16 20 24} {string cat INVD $x}]
+  set FILLERCells [lmap x {1 2 4 8 16 32 64} {string cat FILL $x}]
+  # TAPCELL ties the wells to VDD / VSS (the cells have no bulk contacts)
+  set TAPCells [list TAPCELL]
+  set DCAPCells {}
+  set DIODECells [list ANTENNA]
+} else {
+  # The 9-track libraries: same cells in every Vt flavour, only the suffix changes
+  regexp {^ICsprout55(_9T[A-Z]+)_basic$} $SCL -> sfx
+  set techsite "SC9T_site"
+  set BUFCells [lmap x {0P5 1 2 3 4 5 6 8 10 12 16 24} {string cat BUFX $x $sfx}]
+  set INVCells [lmap x {0P5 1 2 3 4 5 6 8 10 12 16 24} {string cat INVX $x $sfx}]
+  set FILLERCells [lmap x {1 2 4 8 16 32} {string cat FILL $x $sfx}]
+  # TAPX1 ties the wells to VDD / VSS (TAPVNPWX1 brings them out for separate biasing)
+  set TAPCells [list TAPX1${sfx}]
+  set DCAPCells [lmap x {4 8 16 32} {string cat FILLCAP $x $sfx}]
+  set DIODECells [list ANTENNAX1${sfx}]
+}
 
 # These libraries define DIODE_CELL, so the detailed routing repairs antennas (librelane defaults)
 set ::env(DRT_ANTENNA_REPAIR_ITERS) 3

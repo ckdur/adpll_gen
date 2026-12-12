@@ -10,15 +10,24 @@ PDK_ROOT=$(HOME)/Documents/SymbioticEDA/ics55/icsprout55-openpdk
 endif
 endif
 PDK_DIR=$(PDK_ROOT)/icsprout55
-# Standard cell library: SCL (settings.mk), the vendor 9-track libraries. Only SVT has a cell map.
+# Standard cell library: SCL (settings.mk), the vendor 9-track libraries (SVT, HVT, LVT: the same cells, only the
+# threshold of the devices changes).
 SCL_DIR=$(PDK_DIR)/libs.ref/$(SCL)
 
-ifeq ($(SCL),ICsprout55_9TSVT_basic)
+ifneq ($(filter $(SCL),ICsprout55_9TSVT_basic ICsprout55_9THVT_basic ICsprout55_9TLVT_basic),)
+SCL_VT=$(patsubst ICsprout55_9T%_basic,9T%,$(SCL))
 PLL_CELLS_V=$(ROOT_DIR)/src/pll_cells_$(SCL).v
 # Every cell has the well bias pins VNW / VPW, tied to the supplies here
 SCL_SPICE=$(SCL_DIR)/spice/$(SCL).spice
-SCL_BUFFX0=Ximpl I VDD VSS Z VDD VSS BUFX0P5_9TSVT
+SCL_BUFFX0=Ximpl I VDD VSS Z VDD VSS BUFX0P5_$(SCL_VT)
 # A single cell LEF / GDS pair, with the signal pins on MET1
+SCL_LEF=$(SCL_DIR)/lef/$(SCL).lef
+SCL_GDS=$(SCL_DIR)/gds/$(SCL).gds
+else ifneq ($(filter $(SCL),ics55t9 ics55t7),)
+# Generated libraries (stdcell-gen): TSMC-style names, only VDD / VSS pins, SVT devices
+PLL_CELLS_V=$(ROOT_DIR)/src/pll_cells_$(SCL).v
+SCL_SPICE=$(SCL_DIR)/spice/$(SCL).spice
+SCL_BUFFX0=Ximpl I VDD VSS Z BUFFD0
 SCL_LEF=$(SCL_DIR)/lef/$(SCL).lef
 SCL_GDS=$(SCL_DIR)/gds/$(SCL).gds
 else

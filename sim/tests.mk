@@ -300,7 +300,7 @@ $(SYN_OUT)/%_net.v: $(SYN_DIR)/Makefile $(SYN_SRC)
 
 # The RTL of each block (the netlists are re-synthesized when it changes; only the characterizations
 # that depend on the block run again)
-PDK_CELLS_V=$(SRC_DIR)/pll_cells_$(PDK).v
+PDK_CELLS_V=$(PLL_CELLS_V)
 $(SYN_OUT)/FINE_DELAY_net.v: $(SRC_DIR)/fine_delay.v $(PDK_CELLS_V)
 $(SYN_OUT)/MID_DELAY_net.v: $(SRC_DIR)/mid_delay.v $(PDK_CELLS_V)
 $(SYN_OUT)/COARSE_DELAY_net.v: $(SRC_DIR)/coarse_delay.v $(PDK_CELLS_V)
