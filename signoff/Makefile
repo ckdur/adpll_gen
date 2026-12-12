@@ -20,7 +20,7 @@ export SIGN_DIR
 export ROOT_DIR
 
 # Threads used by klayout in DRC and LVS
-SIGN_THREADS?=10
+SIGN_THREADS?=4
 # Python with the klayout module (lvs_summary.py), from the docker image if missing
 KPYTHON?=$(if $(filter 1,$(USE_DOCKER)),$(DOCKER_RUN) python3,$(if $(or $(filter 0,$(USE_DOCKER)),$(shell python3 -c 'import klayout.db' 2>/dev/null && echo ok)),python3,$(DOCKER_RUN) python3))
 
@@ -69,13 +69,20 @@ ifeq ($(PDK),ics55)
 DRC_DB=$(SIGN_REP)/$(TOP).lyrdb
 LVS_DB=$(SIGN_REP)/$(TOP).lvsdb
 
+# The design is a block, not a chip: the chip-level rules (seal ring, chip border: DRC_CHIP_LEVEL=off|auto|on) and
+# the density rules (DRC_DENSITY=false|true) are only for the full chip, so they are skipped by default.
+# make DRC_CHIP_LEVEL=on DRC_DENSITY=true checks everything.
+DRC_CHIP_LEVEL?=off
+DRC_DENSITY?=false
+
 # No tapless / implicit_nets: FILLTAP ties the wells and substrate of the placed cells
 $(DRC_OK): $(GDS)
 	mkdir -p $(SIGN_REP)
 	rm -f $@
 	$(KLAYOUT) -b -r $(PDK_DIR)/libs.tech/klayout/tech/ics55.drc \
 	        -rd input=$(GDS) -rd topcell=$(TOP) -rd report=$(DRC_DB) \
-	        -rd log=$(SIGN_REP)/drc_runset.log -rd run_mode=deep -rd threads=$(SIGN_THREADS) | tee $(DRC_LOG)
+	        -rd log=$(SIGN_REP)/drc_runset.log -rd run_mode=deep -rd threads=$(SIGN_THREADS) \
+	        -rd chip_level=$(DRC_CHIP_LEVEL) -rd densityRules=$(DRC_DENSITY) | tee $(DRC_LOG)
 	$(PYTHON) $(SIGN_DIR)/tcl/drc_summary.py $(DRC_DB) | tee $(SIGN_REP)/$(TOP)_drc.summary
 	touch $@
 
