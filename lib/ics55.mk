@@ -30,6 +30,11 @@ SCL_SPICE=$(SCL_DIR)/spice/$(SCL).spice
 SCL_BUFFX0=Ximpl I VDD VSS Z BUFFD0
 SCL_LEF=$(SCL_DIR)/lef/$(SCL).lef
 SCL_GDS=$(SCL_DIR)/gds/$(SCL).gds
+ifeq ($(SCL),ics55t9)
+# 38 % utilization instead of 40 % (settings.mk): the default placement makes TritonRoute leave a
+# same-net M2 loop with a dense line end (DRC M2_S_5, a router miss, not a library or PDK defect)
+PR=0.38
+endif
 else
 $(error Unknown standard cell library SCL=$(SCL) for $(PDK))
 endif
